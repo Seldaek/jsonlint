@@ -374,7 +374,6 @@ class JsonParser
                     $len = $this->productions_[$action[1]][1];
 
                     // perform semantic action
-                    $currentToken = $this->vstack[\count($this->vstack) - $len]; // default to $$ = $1
                     // default location, uses first token for firsts, last for lasts
                     $position = array( // _$ = store
                         'first_line' => $this->lstack[\count($this->lstack) - ($len ?: 1)]['first_line'],
@@ -382,7 +381,7 @@ class JsonParser
                         'first_column' => $this->lstack[\count($this->lstack) - ($len ?: 1)]['first_column'],
                         'last_column' => $this->lstack[\count($this->lstack) - 1]['last_column'],
                     );
-                    list($newToken, $actionResult) = $this->performAction($currentToken, $yytext, $yyleng, $yylineno, $action[1]);
+                    list($newToken, $actionResult) = $this->performAction($yytext, $yyleng, $yylineno, $action[1]);
 
                     if (!$actionResult instanceof Undefined) {
                         return $actionResult;
@@ -418,16 +417,16 @@ class JsonParser
     }
 
     /**
-     * @param  stdClass|array<mixed>|int|bool|float|string|null $currentToken
      * @param  string   $yytext
      * @param  int      $yyleng
      * @param  int      $yylineno
      * @param  int      $yystate
      * @return array{stdClass|array<mixed>|int|bool|float|string|null, stdClass|array<mixed>|int|bool|float|string|null|Undefined}
      */
-    private function performAction($currentToken, $yytext, $yyleng, $yylineno, $yystate)
+    private function performAction($yytext, $yyleng, $yylineno, $yystate)
     {
-        $token = $currentToken;
+        // defaulted at the end only, as holding a reference to the array would make case 21 copy it on every append
+        $token = new Undefined();
 
         $len = \count($this->vstack) - 1;
         switch ($yystate) {
@@ -555,6 +554,10 @@ class JsonParser
             break;
         }
 
+        if ($token instanceof Undefined) {
+            $token = $this->vstack[\count($this->vstack) - $this->productions_[$yystate][1]]; // default to $$ = $1
+        }
+
         return array($token, new Undefined());
     }
 
@@ -592,9 +595,13 @@ class JsonParser
      */
     private function popStack($n)
     {
-        $this->stack = \array_slice($this->stack, 0, - (2 * $n));
-        $this->vstack = \array_slice($this->vstack, 0, - $n);
-        $this->lstack = \array_slice($this->lstack, 0, - $n);
+        // pop in place, slicing copies the whole stack which is quadratic on deeply nested input
+        for ($i = 0; $i < $n; $i++) {
+            array_pop($this->stack);
+            array_pop($this->stack);
+            array_pop($this->vstack);
+            array_pop($this->lstack);
+        }
     }
 
     /**
