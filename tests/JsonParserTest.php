@@ -197,6 +197,59 @@ bar"}');
         }
     }
 
+    /**
+     * @dataProvider provideScalableInputs
+     * @param callable(int): string $generator
+     * @param int $size
+     */
+    public function testParsingTimeScalesLinearly($generator, $size)
+    {
+        $parser = new JsonParser();
+
+        $input = call_user_func($generator, $size);
+        $start = microtime(true);
+        $parser->parse($input);
+        $parser->parse($input, JsonParser::PARSE_TO_ASSOC);
+        $small = microtime(true) - $start;
+
+        $input = call_user_func($generator, $size * 4);
+        $start = microtime(true);
+        $parser->parse($input);
+        $parser->parse($input, JsonParser::PARSE_TO_ASSOC);
+        $large = microtime(true) - $start;
+
+        // 4x the input should take ~4x the time, quadratic parsing takes ~16x
+        $this->assertLessThan(8, $large / $small);
+    }
+
+    public function provideScalableInputs()
+    {
+        return array(
+            'nested objects' => array(function ($n) { return str_repeat('{"a":', $n).'1'.str_repeat('}', $n); }, 5000),
+            'nested arrays' => array(function ($n) { return str_repeat('[', $n).'1'.str_repeat(']', $n); }, 5000),
+            'flat array' => array(function ($n) { return '['.implode(',', array_fill(0, $n, '1')).']'; }, 10000),
+            'flat array of strings' => array(function ($n) { return '['.implode(', ', array_fill(0, $n, '"s"')).']'; }, 10000),
+            'flat object' => array(function ($n) { return '{'.implode(', ', array_map(function ($i) { return '"k'.$i.'": 1'; }, range(1, $n))).'}'; }, 10000),
+        );
+    }
+
+    public function testParsesDeeplyNestedInputs()
+    {
+        $parser = new JsonParser();
+        $depth = 20000;
+
+        $objects = $parser->parse(str_repeat('{"a":', $depth).'1'.str_repeat('}', $depth));
+        $arrays = $parser->parse(str_repeat('[', $depth).'1'.str_repeat(']', $depth));
+
+        // json_decode/json_encode can't handle this much nesting, so walk it instead
+        for ($i = 0; $i < $depth; $i++) {
+            $objects = $objects->a;
+            $arrays = $arrays[0];
+        }
+        $this->assertSame(1, $objects);
+        $this->assertSame(1, $arrays);
+    }
+
     public function testDetectsKeyOverrides()
     {
         $parser = new JsonParser();
