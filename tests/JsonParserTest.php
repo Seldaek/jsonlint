@@ -229,7 +229,7 @@ bar"}');
             'nested arrays' => array(function ($n) { return str_repeat('[', $n).'1'.str_repeat(']', $n); }, 5000),
             'flat array' => array(function ($n) { return '['.implode(',', array_fill(0, $n, '1')).']'; }, 10000),
             'flat array of strings' => array(function ($n) { return '['.implode(', ', array_fill(0, $n, '"s"')).']'; }, 10000),
-            'flat object' => array(function ($n) { return '{"k0": 1'.str_repeat(', "k": 1', $n - 1).'}'; }, 10000),
+            'flat object' => array(function ($n) { return '{'.implode(', ', array_map(function ($i) { return '"k'.$i.'": 1'; }, range(1, $n))).'}'; }, 10000),
         );
     }
 
