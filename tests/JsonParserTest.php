@@ -78,6 +78,33 @@ class JsonParserTest extends TestCase
         }
     }
 
+    /**
+     * @dataProvider provideNonJsonWhitespace
+     * @param string $input
+     */
+    public function testErrorOnNonJsonWhitespace($input)
+    {
+        $parser = new JsonParser();
+        try {
+            $parser->parse($input);
+            $this->fail('Whitespace characters not allowed by JSON should be detected');
+        } catch (ParsingException $e) {
+            $this->assertContains('Parse error on line 1', $e->getMessage());
+        }
+    }
+
+    /**
+     * @return array<string[]>
+     */
+    public function provideNonJsonWhitespace()
+    {
+        return array(
+            array("\f{}"),
+            array("{}\x0b"),
+            array("[1,\f2]"),
+        );
+    }
+
     public function testErrorOnInvalidQuotes()
     {
         $parser = new JsonParser();
