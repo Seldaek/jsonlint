@@ -46,6 +46,21 @@ class JsonParserTest extends TestCase
     );
 
     /**
+     * @var list<string>
+     */
+    protected $jsonWithUnicodeEscapes = array(
+        '"\u0000"',
+        '"\u0001\u001f"',
+        '"\u007f\u0080\u009f"',
+        '"\u00e9\u07ff\u0800\uffff"',
+        '"\ud83d\ude00"',
+        '"a\ud834\udd1eb"',
+        '"\ud800\udc00\udbff\udfff"',
+        '"\\\\ud83d\\\\ude00"',
+        '"\\\\\ud83d\ude00"',
+    );
+
+    /**
      * @dataProvider provideValidStrings
      * @param string $input
      */
@@ -53,6 +68,26 @@ class JsonParserTest extends TestCase
     {
         $parser = new JsonParser();
         $this->assertEquals(json_decode($input), $parser->parse($input));
+    }
+
+    /**
+     * @dataProvider provideStringsWithUnicodeEscapes
+     * @param string $input
+     */
+    public function testParsesUnicodeEscapes($input)
+    {
+        $parser = new JsonParser();
+        $this->assertSame(json_decode($input), $parser->parse($input));
+    }
+
+    public function provideStringsWithUnicodeEscapes()
+    {
+        $strings = array();
+        foreach ($this->jsonWithUnicodeEscapes as $input) {
+            $strings[] = array($input);
+        }
+
+        return $strings;
     }
 
     public function provideValidStrings()

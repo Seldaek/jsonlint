@@ -431,7 +431,7 @@ class JsonParser
         $len = \count($this->vstack) - 1;
         switch ($yystate) {
         case 1:
-            $yytext = preg_replace_callback('{(?:\\\\["bfnrt/\\\\]|\\\\u[a-fA-F0-9]{4})}', array($this, 'stringInterpolation'), $yytext);
+            $yytext = preg_replace_callback('{(?:\\\\u[dD][89abAB][a-fA-F0-9]{2}\\\\u[dD][c-fC-F][a-fA-F0-9]{2}|\\\\["bfnrt/\\\\]|\\\\u[a-fA-F0-9]{4})}', array($this, 'stringInterpolation'), $yytext);
             $token = $yytext;
             break;
         case 2:
@@ -590,7 +590,26 @@ class JsonParser
         case '\/':
             return "/";
         default:
-            return html_entity_decode('&#x'.ltrim(substr($match[0], 2), '0').';', ENT_QUOTES, 'UTF-8');
+            $codePoint = (int) hexdec(substr($match[0], 2, 4));
+            if (\strlen($match[0]) === 12) {
+                // surrogate pair
+                $codePoint = 0x10000 + (($codePoint - 0xD800) << 10) + ((int) hexdec(substr($match[0], 8, 4)) - 0xDC00);
+            } elseif ($codePoint >= 0xD800 && $codePoint <= 0xDFFF) {
+                // unpaired surrogate, which has no UTF-8 encoding
+                return html_entity_decode('&#x'.substr($match[0], 2).';', ENT_QUOTES, 'UTF-8');
+            }
+
+            if ($codePoint < 0x80) {
+                return \chr($codePoint);
+            }
+            if ($codePoint < 0x800) {
+                return \chr(0xC0 | ($codePoint >> 6)).\chr(0x80 | ($codePoint & 0x3F));
+            }
+            if ($codePoint < 0x10000) {
+                return \chr(0xE0 | ($codePoint >> 12)).\chr(0x80 | (($codePoint >> 6) & 0x3F)).\chr(0x80 | ($codePoint & 0x3F));
+            }
+
+            return \chr(0xF0 | ($codePoint >> 18)).\chr(0x80 | (($codePoint >> 12) & 0x3F)).\chr(0x80 | (($codePoint >> 6) & 0x3F)).\chr(0x80 | ($codePoint & 0x3F));
         }
     }
 
