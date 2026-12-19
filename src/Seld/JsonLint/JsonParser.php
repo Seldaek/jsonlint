@@ -439,6 +439,10 @@ class JsonParser
                 $token = \floatval($yytext);
             } else {
                 $token = strpos($yytext, '.') === false ? \intval($yytext) : \floatval($yytext);
+                // intval() caps an integer outside of the int range, where json_decode() gives a float
+                if (\is_int($token) && (string) $token !== $yytext && $yytext !== '-0') {
+                    $token = \floatval($yytext);
+                }
             }
             break;
         case 3:

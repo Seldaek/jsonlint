@@ -360,6 +360,22 @@ bar"}');
         );
     }
 
+    public function testParsesIntegersOutsideOfTheIntRangeAsFloats()
+    {
+        $parser = new JsonParser();
+
+        foreach (array('0', '-0', '1', '-1', (string) PHP_INT_MAX, (string) ~PHP_INT_MAX) as $json) {
+            $this->assertSame(json_decode($json), $parser->parse($json), $json);
+        }
+
+        foreach (array('9223372036854775808', '-9223372036854775809', '12345678901234567890', '1' . str_repeat('0', 30), '2147483648', '-2147483649') as $json) {
+            $this->assertSame(json_decode($json), $parser->parse($json), $json);
+        }
+
+        $json = '{"id": 18446744073709551615, "ids": [9223372036854775807, 9223372036854775808]}';
+        $this->assertEquals(json_decode($json), $parser->parse($json));
+    }
+
     public function testParseToArray()
     {
         $parser = new JsonParser();
