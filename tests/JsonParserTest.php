@@ -46,6 +46,21 @@ class JsonParserTest extends TestCase
     );
 
     /**
+     * @var list<string>
+     */
+    protected $jsonWithUnicodeEscapes = array(
+        '"\u0000"',
+        '"\u0001\u001f"',
+        '"\u007f\u0080\u009f"',
+        '"\u00e9\u07ff\u0800\uffff"',
+        '"\ud83d\ude00"',
+        '"a\ud834\udd1eb"',
+        '"\ud800\udc00\udbff\udfff"',
+        '"\\\\ud83d\\\\ude00"',
+        '"\\\\\ud83d\ude00"',
+    );
+
+    /**
      * @dataProvider provideValidStrings
      * @param string $input
      */
@@ -53,6 +68,26 @@ class JsonParserTest extends TestCase
     {
         $parser = new JsonParser();
         $this->assertEquals(json_decode($input), $parser->parse($input));
+    }
+
+    /**
+     * @dataProvider provideStringsWithUnicodeEscapes
+     * @param string $input
+     */
+    public function testParsesUnicodeEscapes($input)
+    {
+        $parser = new JsonParser();
+        $this->assertSame(json_decode($input), $parser->parse($input));
+    }
+
+    public function provideStringsWithUnicodeEscapes()
+    {
+        $strings = array();
+        foreach ($this->jsonWithUnicodeEscapes as $input) {
+            $strings[] = array($input);
+        }
+
+        return $strings;
     }
 
     public function provideValidStrings()
@@ -76,6 +111,44 @@ class JsonParserTest extends TestCase
         } catch (ParsingException $e) {
             $this->assertContains('It appears you have an extra trailing comma', $e->getMessage());
         }
+    }
+
+    /**
+     * @dataProvider provideNulPrefixedKeys
+     * @param string $input
+     * @param int-mask-of<JsonParser::*> $flags
+     */
+    public function testErrorOnNulPrefixedKeyInObjectMode($input, $flags)
+    {
+        $parser = new JsonParser();
+        try {
+            $parser->parse($input, $flags);
+            $this->fail('NUL-prefixed property name should be rejected');
+        } catch (ParsingException $e) {
+            $this->assertContains('The decoded property name is invalid', $e->getMessage());
+        }
+    }
+
+    public function provideNulPrefixedKeys()
+    {
+        return array(
+            array('{"\u0000a": 1}', 0),
+            array('{"\u0000": 1}', 0),
+            array('{"a": 1, "\u0000b": 2}', 0),
+            array('{"a": 1, "\u0000b": 2}', JsonParser::DETECT_KEY_CONFLICTS),
+            array('{"a": 1, "\u0000b": 2}', JsonParser::ALLOW_DUPLICATE_KEYS),
+        );
+    }
+
+    public function testNulInKeysMatchesJsonDecode()
+    {
+        $parser = new JsonParser();
+
+        $json = '{"\u0000a": 1, "b\u0000": 2}';
+        $this->assertSame(json_decode($json, true), $parser->parse($json, JsonParser::PARSE_TO_ASSOC));
+
+        $json = '{"a\u0000b": 1}';
+        $this->assertEquals(json_decode($json), $parser->parse($json));
     }
 
     /**
