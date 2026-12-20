@@ -114,6 +114,44 @@ class JsonParserTest extends TestCase
     }
 
     /**
+     * @dataProvider provideNulPrefixedKeys
+     * @param string $input
+     * @param int-mask-of<JsonParser::*> $flags
+     */
+    public function testErrorOnNulPrefixedKeyInObjectMode($input, $flags)
+    {
+        $parser = new JsonParser();
+        try {
+            $parser->parse($input, $flags);
+            $this->fail('NUL-prefixed property name should be rejected');
+        } catch (ParsingException $e) {
+            $this->assertContains('The decoded property name is invalid', $e->getMessage());
+        }
+    }
+
+    public function provideNulPrefixedKeys()
+    {
+        return array(
+            array('{"\u0000a": 1}', 0),
+            array('{"\u0000": 1}', 0),
+            array('{"a": 1, "\u0000b": 2}', 0),
+            array('{"a": 1, "\u0000b": 2}', JsonParser::DETECT_KEY_CONFLICTS),
+            array('{"a": 1, "\u0000b": 2}', JsonParser::ALLOW_DUPLICATE_KEYS),
+        );
+    }
+
+    public function testNulInKeysMatchesJsonDecode()
+    {
+        $parser = new JsonParser();
+
+        $json = '{"\u0000a": 1, "b\u0000": 2}';
+        $this->assertSame(json_decode($json, true), $parser->parse($json, JsonParser::PARSE_TO_ASSOC));
+
+        $json = '{"a\u0000b": 1}';
+        $this->assertEquals(json_decode($json), $parser->parse($json));
+    }
+
+    /**
      * @dataProvider provideNonJsonWhitespace
      * @param string $input
      */

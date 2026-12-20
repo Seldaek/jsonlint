@@ -478,8 +478,10 @@ class JsonParser
                 $token = array();
                 $token[$property] = $this->vstack[$len][1];
             } else {
+                $value = $this->vstack[$len][1];
+                $this->failOnInvalidPropertyName($property, $yylineno);
                 $token = new stdClass;
-                $token->$property = $this->vstack[$len][1];
+                $token->$property = $value;
             }
             break;
         case 17:
@@ -519,6 +521,7 @@ class JsonParser
                 } else {
                     $key = $pair[0];
                 }
+                $this->failOnInvalidPropertyName($key, $yylineno);
                 if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($this->vstack[$len-2]->$key)) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
@@ -625,6 +628,23 @@ class JsonParser
             array_pop($this->stack);
             array_pop($this->vstack);
             array_pop($this->lstack);
+        }
+    }
+
+    /**
+     * PHP objects cannot have a property name starting with NUL, json_decode() fails the same way
+     *
+     * @param string $key
+     * @param int    $yylineno
+     * @return void
+     */
+    private function failOnInvalidPropertyName($key, $yylineno)
+    {
+        if (isset($key[0]) && $key[0] === "\0") {
+            $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
+            $errStr .= $this->lexer->showPosition() . "\n";
+            $errStr .= 'The decoded property name is invalid, it cannot start with \\u0000 unless parsing to associative arrays';
+            throw new ParsingException($errStr, array('line' => $yylineno+1));
         }
     }
 
