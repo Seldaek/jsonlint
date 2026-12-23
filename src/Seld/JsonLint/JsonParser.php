@@ -497,19 +497,19 @@ class JsonParser
                 $token = $this->vstack[$len-2];
                 $this->vstack[$len-2] = null;
                 $key = $pair[0];
-                if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($token[$key])) {
+                if (($this->flags & self::DETECT_KEY_CONFLICTS) && \array_key_exists($key, $token)) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
                     $errStr .= "Duplicate key: ".$pair[0];
                     throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
-                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($token[$key])) {
+                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && \array_key_exists($key, $token)) {
                     $duplicateCount = 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
-                    } while (isset($token[$duplicateKey]));
+                    } while (\array_key_exists($duplicateKey, $token));
                     $token[$duplicateKey] = $pair[1];
-                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($token[$key])) {
+                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && \array_key_exists($key, $token)) {
                     if (!isset($token[$key]['__duplicates__']) || !is_array($token[$key]['__duplicates__'])) {
                         $token[$key] = array('__duplicates__' => array($token[$key]));
                     }
@@ -526,19 +526,19 @@ class JsonParser
                     $key = $pair[0];
                 }
                 $this->failOnInvalidPropertyName($key, $yylineno);
-                if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($this->vstack[$len-2]->$key)) {
+                if (($this->flags & self::DETECT_KEY_CONFLICTS) && \property_exists($this->vstack[$len-2], $key)) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
                     $errStr .= "Duplicate key: ".$pair[0];
                     throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
-                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($this->vstack[$len-2]->$key)) {
+                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && \property_exists($this->vstack[$len-2], $key)) {
                     $duplicateCount = 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
-                    } while (isset($this->vstack[$len-2]->$duplicateKey));
+                    } while (\property_exists($this->vstack[$len-2], $duplicateKey));
                     $this->vstack[$len-2]->$duplicateKey = $pair[1];
-                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($this->vstack[$len-2]->$key)) {
+                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && \property_exists($this->vstack[$len-2], $key)) {
                     if (!isset($this->vstack[$len-2]->$key->__duplicates__)) {
                         $this->vstack[$len-2]->$key = (object) array('__duplicates__' => array($this->vstack[$len-2]->$key));
                     }
