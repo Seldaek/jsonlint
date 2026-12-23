@@ -518,27 +518,27 @@ class JsonParser
                     $token[$key] = $pair[1];
                 }
             } else {
-                assert($this->vstack[$len-2] instanceof stdClass);
                 $token = $this->vstack[$len-2];
+                assert($token instanceof stdClass);
                 if (PHP_VERSION_ID < 70100) {
                     $key = $pair[0] === '' ? '_empty_' : $pair[0];
                 } else {
                     $key = $pair[0];
                 }
                 $this->failOnInvalidPropertyName($key, $yylineno);
-                if (($this->flags & self::DETECT_KEY_CONFLICTS) && \property_exists($this->vstack[$len-2], $key)) {
+                if (($this->flags & self::DETECT_KEY_CONFLICTS) && \property_exists($token, $key)) {
                     $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
                     $errStr .= "Duplicate key: ".$pair[0];
                     throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
-                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && \property_exists($this->vstack[$len-2], $key)) {
+                if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && \property_exists($token, $key)) {
                     $duplicateCount = 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
-                    } while (\property_exists($this->vstack[$len-2], $duplicateKey));
+                    } while (\property_exists($token, $duplicateKey));
                     $this->vstack[$len-2]->$duplicateKey = $pair[1];
-                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && \property_exists($this->vstack[$len-2], $key)) {
+                } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && \property_exists($token, $key)) {
                     if (!isset($this->vstack[$len-2]->$key->__duplicates__)) {
                         $this->vstack[$len-2]->$key = (object) array('__duplicates__' => array($this->vstack[$len-2]->$key));
                     }
