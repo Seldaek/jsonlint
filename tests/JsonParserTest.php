@@ -416,6 +416,75 @@ bar"}');
         self::assertSame(array('a' => array('__duplicates__' => array('b', 'c', 'd'))), $result);
     }
 
+    public function testDuplicateKeysWithNullFirstValueAreDetected()
+    {
+        $parser = new JsonParser();
+
+        foreach (array(0, JsonParser::PARSE_TO_ASSOC) as $mode) {
+            try {
+                $parser->parse('{"a": null, "a": "b"}', JsonParser::DETECT_KEY_CONFLICTS | $mode);
+                $this->fail('Duplicate keys should not be allowed');
+            } catch (DuplicateKeyException $e) {
+                self::assertSame('a', $e->getKey());
+            }
+        }
+    }
+
+    public function testDuplicateKeysWithNullFirstValueAreKept()
+    {
+        $parser = new JsonParser();
+
+        $str = '{"a": null, "a": "b"}';
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS);
+        $this->assertThat(
+            $result,
+            $this->logicalAnd(
+                $this->objectHasAttribute('a'),
+                $this->objectHasAttribute('a.1')
+            )
+        );
+        self::assertNull($result->a);
+        self::assertSame('b', $result->{'a.1'});
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS | JsonParser::PARSE_TO_ASSOC);
+        self::assertSame(array('a' => null, 'a.1' => 'b'), $result);
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS_TO_ARRAY);
+        self::assertSame(array('__duplicates__' => array(null, 'b')), (array) $result->a);
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS_TO_ARRAY | JsonParser::PARSE_TO_ASSOC);
+        self::assertSame(array('a' => array('__duplicates__' => array(null, 'b'))), $result);
+    }
+
+    public function testDuplicateKeysDoNotOverwriteANullValuedSlotTheDocumentUses()
+    {
+        $parser = new JsonParser();
+
+        $str = '{"a": 1, "a.1": null, "a": "b"}';
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS);
+        $this->assertThat(
+            $result,
+            $this->logicalAnd(
+                $this->objectHasAttribute('a'),
+                $this->objectHasAttribute('a.1'),
+                $this->objectHasAttribute('a.2')
+            )
+        );
+        self::assertSame(1, $result->a);
+        self::assertNull($result->{'a.1'});
+        self::assertSame('b', $result->{'a.2'});
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS | JsonParser::PARSE_TO_ASSOC);
+        self::assertSame(array('a' => 1, 'a.1' => null, 'a.2' => 'b'), $result);
+
+        $str = '{"a": {"b": 1}, "a.1": null, "a": 2}';
+
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS | JsonParser::PARSE_TO_ASSOC);
+        self::assertSame(array('a' => array('b' => 1), 'a.1' => null, 'a.2' => 2), $result);
+    }
+
     public function testDuplicateKeysWithEmpty()
     {
         $parser = new JsonParser();
