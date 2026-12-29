@@ -242,6 +242,31 @@ EXPECTED;
         }
     }
 
+    /**
+     * @dataProvider provideInvalidEscapes
+     * @param string $json
+     * @param string $escape
+     */
+    public function testErrorOnInvalidEscape($json, $escape)
+    {
+        $parser = new JsonParser();
+        $error = $parser->lint($json);
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertStringEndsWith('Invalid string, it appears you have an unescaped backslash at: '.$escape, $error->getMessage());
+    }
+
+    public function provideInvalidEscapes()
+    {
+        return array(
+            'at the start of the string' => array('{"\Foo": 1}', '\Foo'),
+            'after an escaped backslash' => array('{"a": "C:\\\\dir\pub"}', '\pub'),
+            'after an escaped quote' => array('{"a": "b \" c \d"}', '\d'),
+            'incomplete unicode escape' => array('{"a": "C:\users"}', '\user'),
+            'after a unicode escape' => array('{"a": "\u00e9\x20"}', '\x20'),
+            'before a multibyte character' => array('{"a": "\pubé"}', '\pubé'),
+        );
+    }
+
     public function testErrorOnUnterminatedString()
     {
         $parser = new JsonParser();

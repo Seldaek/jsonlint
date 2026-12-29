@@ -182,13 +182,10 @@ class Lexer
     {
         $next = $this->match;
         if (substr($next, 0, 1) === '"' && substr_count($next, '"') === 1) {
-            $len = \strlen($this->input);
-            if ($len === $this->offset) {
-                $strEnd = $len;
-            } else {
-                $strEnd = min(strpos($this->input, '"', $this->offset + 1) ?: $len, strpos($this->input, "\n", $this->offset + 1) ?: $len);
+            // everything up to the closing quote, which is the first unescaped one, or the end of the line
+            if (preg_match('{\G(?>[^"\\\\\n]++|\\\\[^\n])*+}', $this->input, $match, 0, $this->offset)) {
+                $next .= $match[0];
             }
-            $next .= substr($this->input, $this->offset, $strEnd - $this->offset);
         } elseif (\strlen($next) < 20) {
             $next .= substr($this->input, $this->offset, 20 - \strlen($next));
         }
