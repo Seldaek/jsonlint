@@ -106,11 +106,7 @@ class Lexer
                     if (!($this->flags & JsonParser::ALLOW_COMMENTS)) {
                         $this->parseError('Lexical error on line ' . ($this->yylineno + 1) . ". Comments are not allowed.\n" . $this->showPosition());
                     }
-                    $this->skipUntil($symbol === self::T_COMMENT ? self::T_BREAK_LINE : self::T_CLOSE_COMMENT);
-                    if ($this->done) {
-                        // last symbol '/\G$/' before EOF
-                        return 14;
-                    }
+                    $this->skipComment($symbol);
                     break;
                 case self::T_CLOSE_COMMENT:
                     $this->parseError('Lexical error on line ' . ($this->yylineno+1) . ". Unexpected token.\n" . $this->showPosition());
@@ -206,15 +202,32 @@ class Lexer
     }
 
     /**
-     * @param int $token
+     * Moves to the end of the comment which was just opened, whatever it contains
+     *
+     * @param int $token T_COMMENT or T_OPEN_COMMENT
      * @return void
      */
-    private function skipUntil($token)
+    private function skipComment($token)
     {
-        $symbol = $this->next();
-        while ($symbol !== $token && false === $this->done) {
-            $symbol = $this->next();
+        if ($token === self::T_COMMENT) {
+            $end = strpos($this->input, "\n", $this->offset);
+            if ($end === false) {
+                $end = \strlen($this->input);
+            }
+        } else {
+            $end = strpos($this->input, '*/', $this->offset);
+            if ($end === false) {
+                $this->parseError('Lexical error on line ' . ($this->yylineno + 1) . ". Unterminated comment.\n" . $this->showPosition());
+            }
+            $end += 2;
         }
+
+        $comment = (string) substr($this->input, $this->offset, $end - $this->offset);
+        $lineCount = substr_count($comment, "\n");
+        $this->yylineno += $lineCount;
+        $this->yylloc['last_line'] = $this->yylineno + 1;
+        $this->yylloc['last_column'] = $lineCount > 0 ? max(0, \strlen((string) strrchr($comment, "\n")) - 1) : $this->yylloc['last_column'] + \strlen($comment);
+        $this->offset = $end;
     }
 
     /**

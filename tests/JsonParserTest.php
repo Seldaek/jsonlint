@@ -350,6 +350,29 @@ bar"}');
         $this->assertSame(1, $arrays);
     }
 
+    public function testErrorOnUnterminatedComment()
+    {
+        $parser = new JsonParser();
+
+        foreach (array('["a"] /*', "[\"a\"]\n/* b\n", '["a"] /*/', '/* "b" ') as $json) {
+            $error = $parser->lint($json, JsonParser::ALLOW_COMMENTS);
+            $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error, $json);
+            $this->assertContains('Unterminated comment', $error->getMessage());
+        }
+    }
+
+    public function testErrorPositionAfterComments()
+    {
+        $parser = new JsonParser();
+
+        $error = $parser->lint("[ /* a\n\" b\n*/ 1, // c\n  2 3]", JsonParser::ALLOW_COMMENTS);
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertContains('Parse error on line 4:', $error->getMessage());
+        $details = $error->getDetails();
+        assert(isset($details['loc']));
+        $this->assertSame(array('first_line' => 4, 'last_line' => 4, 'first_column' => 2, 'last_column' => 3), $details['loc']);
+    }
+
     public function testDetectsKeyOverrides()
     {
         $parser = new JsonParser();
@@ -538,6 +561,11 @@ bar"}');
             '["a", "sdf//sd"]/**/' => '["a", "sdf//sd"]',
             '/**/{/*"":*/"g":"foo"}' => '{"g":"foo"}',
             '{"a":"b"}//, "b":"c"}' => '{"a":"b"}',
+            '[/* 5" wide */ "a"]' => '["a"]',
+            '{"a":1, /* " */ "b":2, /* " */ "c":3}' => '{"a":1, "b":2, "c":3}',
+            '[/* a /*/ 1]' => '[1]',
+            '[/***/ 1 /* // */]' => '[1]',
+            "[1 // a \" quote /* and more\n, 2]" => '[1, 2]',
         );
 
         $strings = array();
