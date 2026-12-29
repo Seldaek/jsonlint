@@ -505,6 +505,18 @@ bar"}');
         $this->assertEquals(json_decode($json), $parser->parse($json));
     }
 
+    public function testVeryLongStringWithEscapes()
+    {
+        $parser = new JsonParser();
+
+        $json = '["' . str_repeat('a\\"', 1200000) . '\\u00e9", 1]';
+        $this->assertTrue(json_decode($json) === $parser->parse($json));
+
+        // still invalid when it does not end properly
+        $this->assertNotNull($parser->lint(substr($json, 0, -5)));
+        $this->assertNotNull($parser->lint(substr($json, 0, -5) . '\\z", 1]'));
+    }
+
     public function testParseNoneTerminatingString()
     {
         $parser = new JsonParser();
