@@ -143,13 +143,15 @@ class Lexer
     public function showPosition()
     {
         if ($this->yylineno === 0 && $this->offset === 1 && $this->match !== '{') {
-            return $this->match.'...' . "\n^";
+            return $this->match . substr($this->input, 1, $this->getCharacterEnd(1) - 1) . '...' . "\n^";
         }
 
-        $pre = str_replace("\n", '', $this->getPastInput());
-        $c = str_repeat('-', max(0, \strlen($pre) - 1)); // new Array(pre.length + 1).join("-");
+        $pre = str_replace(array("\r", "\n"), '', $this->getPastInput());
+        // in UTF-8, continuation octets do not take up a column
+        $columns = \strlen(preg_match('//u', $pre) === 1 ? (string) preg_replace('/[\x80-\xBF]+/', '', $pre) : $pre);
+        $c = str_repeat('-', max(0, $columns - 1)); // new Array(pre.length + 1).join("-");
 
-        return $pre . str_replace("\n", '', $this->getUpcomingInput()) . "\n" . $c . "^";
+        return $pre . str_replace(array("\r", "\n"), '', $this->getUpcomingInput()) . "\n" . $c . "^";
     }
 
     /**
@@ -158,8 +160,9 @@ class Lexer
     public function getPastInput()
     {
         $pastLength = $this->offset - \strlen($this->match);
+        $start = min($pastLength, $this->getCharacterEnd(max(0, $pastLength - 20)));
 
-        return ($pastLength > 20 ? '...' : '') . substr($this->input, max(0, $pastLength - 20), min(20, $pastLength));
+        return ($pastLength > 20 ? '...' : '') . substr($this->input, $start, $pastLength - $start);
     }
 
     /**
@@ -167,12 +170,21 @@ class Lexer
      */
     public function getUpcomingInput()
     {
-        $next = $this->match;
-        if (\strlen($next) < 20) {
-            $next .= substr($this->input, $this->offset, 20 - \strlen($next));
-        }
+        $start = $this->offset - \strlen($this->match);
+        $end = $this->getCharacterEnd($start + 20);
 
-        return substr($next, 0, 20) . (\strlen($next) > 20 ? '...' : '');
+        return substr($this->input, $start, $end - $start) . ($this->offset > $end ? '...' : '');
+    }
+
+    /**
+     * Moves an offset past the UTF-8 continuation octets it points at, so that cutting there keeps characters whole
+     *
+     * @param int $offset
+     * @return int
+     */
+    private function getCharacterEnd($offset)
+    {
+        return $offset + strspn((string) substr($this->input, $offset, 3), implode('', array_map('chr', range(0x80, 0xBF))));
     }
 
     /**

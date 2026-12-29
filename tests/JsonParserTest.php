@@ -289,6 +289,47 @@ bar"}');
         }
     }
 
+    public function testErrorExcerptWithWindowsLineEndings()
+    {
+        $parser = new JsonParser();
+        $json = "{\n\"a\": 1\n\"b\": 2\n}";
+
+        $expected = $parser->lint($json);
+        $error = $parser->lint(str_replace("\n", "\r\n", $json));
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $expected);
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertSame($expected->getMessage(), $error->getMessage());
+    }
+
+    public function testErrorExcerptWithMultibyteCharacters()
+    {
+        $parser = new JsonParser();
+
+        $error = $parser->lint('["äöü" 1]');
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertContains("[\"äöü\" 1]\n------^\n", $error->getMessage());
+
+        // other encodings are left alone
+        $error = $parser->lint("[\"\xA3\xA3\xA3\" 1]");
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertContains("\n------^\n", $error->getMessage());
+        $error = $parser->lint("\x80\x80\x80,xyz");
+        $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+        $this->assertNotContains('trailing comma', $error->getMessage());
+
+        // whatever the alignment, characters must not be cut in half
+        for ($i = 0; $i < 4; $i++) {
+            foreach (array('é', '圓', '😀') as $character) {
+                $text = str_repeat('a', $i) . str_repeat($character, 20);
+                foreach (array('["'.$text.'" "'.$text.'"]', '["'.$text.'\z"]', $text) as $json) {
+                    $error = $parser->lint($json);
+                    $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+                    $this->assertSame(1, preg_match('//u', $error->getMessage()), $json);
+                }
+            }
+        }
+    }
+
     public function testParsesMultiInARow()
     {
         $parser = new JsonParser();
