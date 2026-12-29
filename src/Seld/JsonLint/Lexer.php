@@ -242,7 +242,16 @@ class Lexer
         $rulesLen = count($this->rules);
 
         for ($i=0; $i < $rulesLen; $i++) {
-            if (preg_match($this->rules[$i], $this->input, $match, 0, $this->offset)) {
+            $matched = preg_match($this->rules[$i], $this->input, $match, 0, $this->offset);
+            if ($matched === false && $i === 3) {
+                // the string has more escapes than PCRE can handle at once
+                $string = $this->matchLongString();
+                if ($string !== null) {
+                    $match = array($string);
+                    $matched = 1;
+                }
+            }
+            if ($matched) {
                 $lines = explode("\n", $match[0]);
                 array_shift($lines);
                 $lineCount = \count($lines);
@@ -269,6 +278,25 @@ class Lexer
         $this->parseError(
             'Lexical error on line ' . ($this->yylineno + 1) . ". Unrecognized text.\n" . $this->showPosition()
         );
+    }
+
+    /**
+     * Matches the same as the string rule, but in several steps
+     *
+     * @return string|null
+     */
+    private function matchLongString()
+    {
+        $end = $this->offset + 1;
+        while (preg_match('{\G(?>\\\\["bfnrt/\\\\]|\\\\u[a-fA-F0-9]{4}|[^\0-\x1f\\\\"]++){1,100}+}', $this->input, $match, 0, $end)) {
+            $end += \strlen($match[0]);
+        }
+
+        if (substr($this->input, $end, 1) !== '"') {
+            return null;
+        }
+
+        return substr($this->input, $this->offset, $end + 1 - $this->offset);
     }
 
     /**
