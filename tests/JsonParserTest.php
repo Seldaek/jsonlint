@@ -401,6 +401,28 @@ bar"}');
         self::assertSame(array('a' => 'b', 'a.1' => 'c', 'a.2' => 'd'), $result);
     }
 
+    public function testManyDuplicateKeys()
+    {
+        $parser = new JsonParser();
+
+        // each object, nested or not, has its own suffixes and names which are in use are skipped
+        $str = '{"a":0, "a.2":1, "a":{"a":2, "a":3}, "a":[{"a":4, "a":5}, {"a":6, "a":7, "a":8}], "a":9}';
+        $expected = array('a' => 0, 'a.2' => 1, 'a.1' => array('a' => 2, 'a.1' => 3), 'a.3' => array(array('a' => 4, 'a.1' => 5), array('a' => 6, 'a.1' => 7, 'a.2' => 8)), 'a.4' => 9);
+
+        self::assertSame($expected, $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS | JsonParser::PARSE_TO_ASSOC));
+        self::assertSame(json_encode($expected), json_encode($parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS)));
+
+        // takes minutes if the free suffix is searched from the start every time
+        $count = 50000;
+        $str = '{'.implode(',', array_fill(0, $count, '"a":1')).'}';
+        $start = microtime(true);
+        $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS | JsonParser::PARSE_TO_ASSOC);
+        assert(\is_array($result));
+        self::assertCount($count, $result);
+        self::assertArrayHasKey('a.'.($count - 1), $result);
+        self::assertLessThan(20, microtime(true) - $start);
+    }
+
     public function testDuplicateKeysToArray()
     {
         $parser = new JsonParser();

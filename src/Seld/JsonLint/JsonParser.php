@@ -49,6 +49,8 @@ class JsonParser
     private $vstack; // semantic value stack
     /** @var list<array{first_line: int, first_column: int, last_line: int, last_column: int}> */
     private $lstack; // location stack
+    /** @var array<int, array<int|string, int>> next suffix to try by duplicate key, by position on the stack of the object it is in */
+    private $duplicateCounts;
 
     /**
      * @phpstan-var array<string, int>
@@ -218,6 +220,7 @@ class JsonParser
         $this->stack = array(0);
         $this->vstack = array(null);
         $this->lstack = array();
+        $this->duplicateCounts = array();
 
         $yytext = '';
         $yylineno = 0;
@@ -473,6 +476,7 @@ class JsonParser
             break;
         case 16:
             assert(\is_array($this->vstack[$len]));
+            unset($this->duplicateCounts[$len]);
             if (PHP_VERSION_ID < 70100) {
                 $property = $this->vstack[$len][0] === '' ? '_empty_' : $this->vstack[$len][0];
             } else {
@@ -504,10 +508,12 @@ class JsonParser
                     throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
                 if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($token[$key])) {
-                    $duplicateCount = 1;
+                    // keys are never removed, so there is no need to retry the suffixes which were already taken
+                    $duplicateCount = isset($this->duplicateCounts[$len-2][$key]) ? $this->duplicateCounts[$len-2][$key] : 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
                     } while (isset($token[$duplicateKey]));
+                    $this->duplicateCounts[$len-2][$key] = $duplicateCount;
                     $token[$duplicateKey] = $pair[1];
                 } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($token[$key])) {
                     if (!isset($token[$key]['__duplicates__']) || !is_array($token[$key]['__duplicates__'])) {
@@ -533,10 +539,12 @@ class JsonParser
                     throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
                 }
                 if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($this->vstack[$len-2]->$key)) {
-                    $duplicateCount = 1;
+                    // keys are never removed, so there is no need to retry the suffixes which were already taken
+                    $duplicateCount = isset($this->duplicateCounts[$len-2][$key]) ? $this->duplicateCounts[$len-2][$key] : 1;
                     do {
                         $duplicateKey = $key . '.' . $duplicateCount++;
                     } while (isset($this->vstack[$len-2]->$duplicateKey));
+                    $this->duplicateCounts[$len-2][$key] = $duplicateCount;
                     $this->vstack[$len-2]->$duplicateKey = $pair[1];
                 } elseif (($this->flags & self::ALLOW_DUPLICATE_KEYS_TO_ARRAY) && isset($this->vstack[$len-2]->$key)) {
                     if (!isset($this->vstack[$len-2]->$key->__duplicates__)) {
