@@ -416,6 +416,24 @@ bar"}');
         self::assertSame(array('a' => array('__duplicates__' => array('b', 'c', 'd'))), $result);
     }
 
+    public function testDuplicateKeysToArrayWithDuplicatesPropertyInInput()
+    {
+        $parser = new JsonParser();
+
+        foreach (array('"x"', '1', 'true') as $value) {
+            $str = '{"a": {"__duplicates__": '.$value.'}, "a": "b", "a": "c"}';
+
+            $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS_TO_ARRAY);
+            self::assertEquals(json_decode('{"a": {"__duplicates__": [{"__duplicates__": '.$value.'}, "b", "c"]}}'), $result);
+
+            $result = $parser->parse($str, JsonParser::ALLOW_DUPLICATE_KEYS_TO_ARRAY | JsonParser::PARSE_TO_ASSOC);
+            self::assertSame(json_decode('{"a": {"__duplicates__": [{"__duplicates__": '.$value.'}, "b", "c"]}}', true), $result);
+        }
+
+        $result = $parser->parse('{"a": {"__duplicates__": {"y": 1}}, "a": "b"}', JsonParser::ALLOW_DUPLICATE_KEYS_TO_ARRAY);
+        self::assertEquals(json_decode('{"a": {"__duplicates__": [{"__duplicates__": {"y": 1}}, "b"]}}'), $result);
+    }
+
     public function testDuplicateKeysWithEmpty()
     {
         $parser = new JsonParser();
