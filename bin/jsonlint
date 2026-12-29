@@ -68,7 +68,8 @@ if (!empty($files)) {
     exit($exitCode);
 } else {
     //stdin linting
-    if ($contents = file_get_contents('php://stdin')) {
+    $contents = file_get_contents('php://stdin');
+    if ($contents !== false && $contents !== '') {
         lint($contents, $quiet, $flags);
     } else {
         fwrite(STDERR, 'No file name or json input given' . PHP_EOL);
@@ -120,7 +121,11 @@ function lintFile($file, $quiet = false, $flags = 0)
         }
     }
 
-    $content = file_get_contents($file);
+    $content = is_dir($file) ? false : @file_get_contents($file);
+    if ($content === false) {
+        fwrite(STDERR, 'File could not be read: ' . $file . PHP_EOL);
+        return false;
+    }
     $parser = new JsonParser();
     if ($err = $parser->lint($content, $flags)) {
         fwrite(STDERR, $file . ': ' . $err->getMessage() . PHP_EOL);
