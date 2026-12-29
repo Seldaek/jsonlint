@@ -449,6 +449,24 @@ bar"}');
         $this->assertEquals(json_decode($json), $parser->parse($json));
     }
 
+    public function testTrailingCommaHint()
+    {
+        $parser = new JsonParser();
+        $hint = 'It appears you have an extra trailing comma';
+
+        foreach (array('[1,]', '{"a": 1,}', '{"a": 1,,}', '["a", ') as $json) {
+            $error = $parser->lint($json);
+            $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+            $this->assertContains($hint, $error->getMessage(), $json);
+        }
+
+        foreach (array('{"a": 1, b: 2}', '["a", "\d"]', "{\"a\": 1, 'b': 2}", '[1, foo]') as $json) {
+            $error = $parser->lint($json);
+            $this->assertInstanceOf('Seld\JsonLint\ParsingException', $error);
+            $this->assertNotContains($hint, $error->getMessage(), $json);
+        }
+    }
+
     public function testParseToArray()
     {
         $parser = new JsonParser();

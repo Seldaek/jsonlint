@@ -292,7 +292,8 @@ class JsonParser
                         $errStr .= implode(', ', $expected);
                     }
 
-                    if (',' === substr(trim($this->lexer->getPastInput()), -1)) {
+                    // only if nothing usable follows the comma, i.e. on }, ], a second comma or the end of the input
+                    if (\in_array($symbol, array(18, 24, 22, 14), true) && ',' === substr(trim($this->lexer->getPastInput()), -1)) {
                         $errStr .= " - It appears you have an extra trailing comma";
                     }
 
