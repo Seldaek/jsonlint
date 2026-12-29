@@ -498,10 +498,12 @@ class JsonParser
                 $this->vstack[$len-2] = null;
                 $key = $pair[0];
                 if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($token[$key])) {
-                    $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
+                    // the lexer is already past the value, which may span many lines
+                    $line = $this->lstack[$len]['first_line'];
+                    $errStr = 'Parse error on line ' . $line . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
                     $errStr .= "Duplicate key: ".$pair[0];
-                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
+                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $line));
                 }
                 if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($token[$key])) {
                     $duplicateCount = 1;
@@ -527,10 +529,12 @@ class JsonParser
                 }
                 $this->failOnInvalidPropertyName($key, $yylineno);
                 if (($this->flags & self::DETECT_KEY_CONFLICTS) && isset($this->vstack[$len-2]->$key)) {
-                    $errStr = 'Parse error on line ' . ($yylineno+1) . ":\n";
+                    // the lexer is already past the value, which may span many lines
+                    $line = $this->lstack[$len]['first_line'];
+                    $errStr = 'Parse error on line ' . $line . ":\n";
                     $errStr .= $this->lexer->showPosition() . "\n";
                     $errStr .= "Duplicate key: ".$pair[0];
-                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $yylineno+1));
+                    throw new DuplicateKeyException($errStr, $pair[0], array('line' => $line));
                 }
                 if (($this->flags & self::ALLOW_DUPLICATE_KEYS) && isset($this->vstack[$len-2]->$key)) {
                     $duplicateCount = 1;

@@ -364,6 +364,31 @@ bar"}');
         }
     }
 
+    public function testKeyOverridesReportTheLineOfTheKey()
+    {
+        $parser = new JsonParser();
+        $json = '{
+    "a": 1,
+    "b": {"c": 1},
+    "a": {
+        "d": [
+            2
+        ]
+    },
+    "e": 3
+}';
+
+        foreach (array(0, JsonParser::PARSE_TO_ASSOC) as $mode) {
+            try {
+                $parser->parse($json, JsonParser::DETECT_KEY_CONFLICTS | $mode);
+                $this->fail('Duplicate keys should not be allowed');
+            } catch (DuplicateKeyException $e) {
+                $this->assertContains('Parse error on line 4:', $e->getMessage());
+                $this->assertSame(array('line' => 4, 'key' => 'a'), $e->getDetails());
+            }
+        }
+    }
+
     public function testDetectsKeyOverridesWithEmpty()
     {
         $parser = new JsonParser();
